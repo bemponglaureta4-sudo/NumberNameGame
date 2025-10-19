@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Spell the Number Name</title>
+  <style>
+    body {
+      font-family: "Poppins", sans-serif;
+      background-color: #d1f7ff;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      margin: 0;
+      transition: background-color 0.6s ease;
+    }
+
+    .wrap {
+      text-align: center;
+      background: #fff;
+      padding: 25px 30px;
+      border-radius: 20px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+      width: 340px;
+    }
+
+    h1 {
+      color: #333;
+      font-size: 1.4rem;
+      margin-bottom: 12px;
+    }
+
+    #clue {
+      font-size: 8rem;
+      color: #1e90ff;
+      font-weight: bold;
+      text-align: center;
+      display: block;
+      margin: 15px 0;
+    }
+
+    #drop-zone {
+      display: flex;
+      justify-content: center;
+      gap: 6px;
+      margin-bottom: 18px;
+    }
+
+    .drop-box {
+      width: 60px;
+      height: 66px;
+      font-size: 1.6rem;
+      border: 2px dashed #aaa;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #f0f8ff;
+    }
+
+    #letter-container {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .letter {
+      min-width: 50px;
+      height: 50px;
+      font-size: 1.3rem;
+      border-radius: 10px;
+      background: #1e90ff;
+      color: white;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: grab;
+      user-select: none;
+      font-weight: 700;
+      transition: 0.3s;
+    }
+
+    .letter:active {
+      transform: scale(0.9);
+    }
+
+    #yay {
+      font-size: 1.4rem;
+      color: #00b300;
+      font-weight: bold;
+      margin-top: 10px;
+      display: none;
+    }
+
+    #next-btn, #replay-btn {
+      margin-top: 14px;
+      padding: 10px 16px;
+      border-radius: 10px;
+      border: 0;
+      font-weight: 800;
+      cursor: pointer;
+      color: #fff;
+      background: #1e90ff;
+    }
+
+    #replay-btn {
+      margin-left: 12px;
+      background: #6ec7ff;
+      color: #08314a;
+    }
+    #prev-btn {
+  margin-right: 12px;
+  padding: 10px 16px;
+  border-radius: 10px;
+  border: 0;
+  font-weight: 800;
+  cursor: pointer;
+  color: #fff;
+  background: #ffa500; /* orange */
+}
+    @keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-5px); }
+  50% { transform: translateX(5px); }
+  75% { transform: translateX(-5px); }
+}
+
+@keyframes pop {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.2); }
+  100% { transform: scale(1); }
+}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Spell the Number Name</h1>
+    <div id="clue">0</div>
+
+    <div id="drop-zone" aria-live="polite"></div>
+    <div id="letter-container" aria-label="letters area"></div>
+
+    <div id="yay">Yay! 🎉</div>
+
+    <div>
+  <button id="prev-btn">⬅ Previous</button>
+  <button id="next-btn">Next ➜</button>
+  <button id="replay-btn">Replay 🔁</button>
+    </div>
+  </div>
+
+  <audio id="yay-sound" src="https://cdn.pixabay.com/download/audio/2022/03/10/audio_6a7d9d79c7.mp3?filename=success-1-6297.mp3"></audio>
+
+<script>
+const levels = [
+  { number: "0", word: "zero", color: "#d1f7ff" },
+  { number: "1", word: "one", color: "#fef9c3" },
+  { number: "2", word: "two", color: "#fde2e4" },
+  { number: "3", word: "three", color: "#e0f7e9" },
+  { number: "4", word: "four", color: "#ffe4e1" },
+  { number: "5", word: "five", color: "#f0e5ff" },
+  { number: "6", word: "six", color: "#d7f9ed" },
+  { number: "7", word: "seven", color: "#fff0b3" },
+  { number: "8", word: "eight", color: "#ffd6d6" },
+  { number: "9", word: "nine", color: "#d0e1ff" },
+  { number: "10", word: "ten", color: "#c3f7c8" },
+];
+
+let currentLevel = 0;
+let nextSlotIndex = 0;
+
+const clue = document.getElementById("clue");
+const dropZone = document.getElementById("drop-zone");
+const letterContainer = document.getElementById("letter-container");
+const yay = document.getElementById("yay");
+const nextBtn = document.getElementById("next-btn");
+const replayBtn = document.getElementById("replay-btn");
+const yaySound = document.getElementById("yay-sound");
+
+// ✅ Voice function
+function speak(text) {
+  const utter = new SpeechSynthesisUtterance(text);
+
+  // Try to pick a friendly, natural voice
+  const voices = speechSynthesis.getVoices();
+  const friendlyVoice = voices.find(v =>
+    /female|english/i.test(v.name)
+  );
+  if (friendlyVoice) utter.voice = friendlyVoice;
+
+  utter.rate = 0.9;   // slightly slower for clarity
+  utter.pitch = 1.3;  // higher = more cheerful tone
+  utter.volume = 1;   // full volume
+  speechSynthesis.cancel();  // stop any previous speech
+  speechSynthesis.speak(utter);
+  window.speechSynthesis.onvoiceschanged = () => speechSynthesis.getVoices();
+}
+
+// 🔉 Correct pop sound
+function playPop() {
+  try {
+    if (!window._audioCtx)
+      window._audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const ctx = window._audioCtx;
+    const now = ctx.currentTime;
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = "square";
+    o.frequency.setValueAtTime(720, now);
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.exponentialRampToValueAtTime(0.12, now + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
+    o.connect(g);
+    g.connect(ctx.destination);
+    o.start(now);
+    o.stop(now + 0.22);
+  } catch (e) {}
+}
+
+// 🔉 Error buzz sound
+function playError() {
+  try {
+    if (!window._audioCtx)
+      window._audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const ctx = window._audioCtx;
+    const now = ctx.currentTime;
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = "sawtooth";
+    o.frequency.setValueAtTime(220, now);
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.exponentialRampToValueAtTime(0.08, now + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.25);
+    o.connect(g);
+    g.connect(ctx.destination);
+    o.start(now);
+    o.stop(now + 0.28);
+  } catch (e) {}
+}
+
+// 🎯 Load each level
+function loadLevel(levelIndex) {
+  const { number, word, color } = levels[levelIndex];
+  document.body.style.backgroundColor = color;
+  clue.textContent = number;
+  yay.style.display = "none";
+  dropZone.innerHTML = "";
+  letterContainer.innerHTML = "";
+  nextSlotIndex = 0;
+  speak(`Let's spell ${word}`);
+  const letters = word.split("").sort(() => Math.random() - 0.5);
+  for (const _ of word) {
+    const box = document.createElement("div");
+    box.classList.add("drop-box");
+    dropZone.appendChild(box);
+  }
+
+  letters.forEach((letter) => {
+    const div = document.createElement("div");
+    div.classList.add("letter");
+    div.textContent = letter;
+    div.draggable = true;
+
+    div.addEventListener("dragstart", (e) => {
+      e.dataTransfer.setData("text", letter);
+      e.target.classList.add("dragging");
+    });
+
+    div.addEventListener("dragend", (e) => e.target.classList.remove("dragging"));
+    letterContainer.appendChild(div);
+  });
+
+  const dropBoxes = document.querySelectorAll(".drop-box");
+  dropBoxes.forEach((box, index) => {
+    box.addEventListener("dragover", (e) => e.preventDefault());
+    box.addEventListener("drop", (e) => {
+      e.preventDefault();
+      const dragged = document.querySelector(".dragging");
+      if (!dragged) return;
+
+      // Only drop in correct slot and in sequence
+      if (index !== nextSlotIndex || dragged.textContent !== word[index]) {
+        box.style.borderColor = "#ff4d4d";
+        playError();
+        setTimeout(() => (box.style.borderColor = "#aaa"), 400);
+        return;
+      }
+
+      // Correct letter in correct slot
+      box.textContent = dragged.textContent;
+      box.style.borderColor = "#00b300";
+      dragged.remove();
+      nextSlotIndex++;
+      playPop();
+      playLetterSound(word[index]);
+      box.style.animation = "pop 0.3s";
+
+      // If completed word
+      if (nextSlotIndex === word.length) {
+  yay.style.display = "block";
+  yaySound.play();
+
+  if (currentLevel === levels.length - 1) {
+    // 🎉 Last level (10)
+    setTimeout(() => speak("Great job! You finished all the numbers!"), 1200);
+  } else {
+    // Normal levels
+    setTimeout(() => speak(`That's right! You spelt ${word}!`), 1200);
+  }
+      }
+    });
+  });
+}
+
+nextBtn.addEventListener("click", () => {
+  currentLevel = (currentLevel + 1) % levels.length;
+  loadLevel(currentLevel);
+});
+
+replayBtn.addEventListener("click", () => {
+  loadLevel(currentLevel);
+});
+
+const prevBtn = document.getElementById("prev-btn");
+
+prevBtn.addEventListener("click", () => {
+  currentLevel = (currentLevel - 1 + levels.length) % levels.length;
+  loadLevel(currentLevel);
+});
+
+function playLetterSound(letter) {
+  if (!("speechSynthesis" in window)) return;
+
+  const utter = new SpeechSynthesisUtterance(letter.toUpperCase());
+  utter.lang = "en-GB"; // British accent (change to "en-US" for American)
+  utter.rate = 0.9;
+  utter.pitch = 1;
+
+  // Pick a clear voice if available
+  const voices = speechSynthesis.getVoices();
+  const teacherVoice = voices.find(v => /female|Emma|Zira|Samantha|Google UK English Female/i.test(v.name));
+  if (teacherVoice) utter.voice = teacherVoice;
+
+  // Handle delayed voice loading
+  if (voices.length === 0) {
+    speechSynthesis.onvoiceschanged = () => { playLetterSound(letter); };
+    return;
+  }
+
+  speechSynthesis.speak(utter);
+}
+</script>
+</body>
+</html>
